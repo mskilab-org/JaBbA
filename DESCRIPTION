@@ -13,13 +13,13 @@ biocViews:
   bioc::3.15/VariantAnnotation,
   bioc::3.15/MatrixGenerics
 Remotes:
+  url::https://bioconductor.org/packages/3.15/bioc/src/contrib/copynumber_1.36.0.tar.gz,
+  url::https://cran.r-project.org/src/contrib/Archive/sequenza/sequenza_3.0.0.tar.gz,
   github::mskilab-org/bamUtils,
   github::mskilab-org/gUtils,
   github::mskilab-org/gTrack,
   github::mskilab-org/gChain,
-  github::mskilab-org/gGnome,
-  url::https://cran.r-project.org/src/contrib/Archive/sequenza/sequenza_3.0.0.tar.gz,
-  url::https://bioconductor.org/packages/3.15/bioc/src/contrib/copynumber_1.36.0.tar.gz
+  github::mskilab-org/gGnome
 Depends:
   R (>= 4.0.0),
   GenomicRanges,
