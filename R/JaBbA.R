@@ -1977,8 +1977,8 @@ karyograph_stub = function(seg.file, ## path to rds file of initial genome parti
     ## ss.tmp = this.kag$segstats[width(this.kag$segstats)>1e4, ] ## don't use ultra short segments
     ss.tmp = this.kag$segstats %Q% (nbins>10) ## don't use ultra short segments
 
-    purity = as.numeric(purity)
-    ploidy = as.numeric(ploidy)
+    purity = pp.guess(purity)
+    ploidy = pp.guess(ploidy)
     if (!is.na(purity) & !is.na(ploidy) & length(purity)==1 & length(ploidy)==1) ## purity and ploidy are completely set
     {
         pp = data.table(purity = purity, ploidy = ploidy)
@@ -9056,6 +9056,50 @@ ra.merge = function(..., pad = 0, ind = FALSE, ignore.strand = FALSE){
 #' @param mc.cores integer number of cores to use (default 1)
 #' @return data.frame with top purity and ploidy solutions and associated gamma and beta values, for use in downstream jbaMI
 ############################################
+#' @name pp.guess
+#' @title pp.guess
+#' @description
+#'
+#' Normalize a user supplied purity / ploidy guess to a numeric vector, with
+#' "not specified" represented as a single \code{NA} rather than a zero length vector
+#'
+#' A guess can arrive empty in ways that \code{as.numeric} keeps at length 0, e.g. \code{NULL}
+#' from an API caller, or an unspecified \code{--purity} / \code{--ploidy} (\code{""}) value on the
+#' \code{jba} command line.  Downstream either tests a guess with \code{is.na} (which is a length 0
+#' logical, and a hard error in \code{if}) or reads its first / last element (also length 0 -> the
+#' whole grid collapses), so normalize here once.  A non-empty guess is passed through as numeric.
+#'
+#' @param x purity or ploidy guess as given by the caller
+#' @return numeric vector, of length 0 only if \code{x} was \code{NULL} / empty, in which case \code{NA}
+#' @author Marcin Imielinski
+#' @noRd
+pp.guess = function(x)
+{
+    x = as.numeric(x)
+    if (length(x)==0)
+        return(NA_real_)
+    return(x)
+}
+
+#' @name ppgrid
+#' @title ppgrid
+#' @description
+#'
+#' Grid search over purity and ploidy, returning local minima of the segment mean NLL
+#'
+#' @param segstats GRanges of segments with \code{mean} (and \code{sd}) metadata
+#' @param allelic logical flag, use allelic segment means (\code{mean_high} / \code{mean_low})
+#' @param purity.min minimum purity of the grid. \code{NA} or a zero length value means "use the default"
+#' @param purity.max maximum purity of the grid. \code{NA} or a zero length value means "use the default"
+#' @param ploidy.min minimum ploidy of the grid. \code{NA} or a zero length value means "use the default"
+#' @param ploidy.max maximum ploidy of the grid. \code{NA} or a zero length value means "use the default"
+#' @param ploidy.step ploidy step of the grid
+#' @param purity.step purity step of the grid
+#' @param plot logical flag, plot the grid
+#' @param verbose logical flag, verbose output
+#' @param mc.cores number of cores to use across purity values
+#' @return data.table of candidate purity / ploidy solutions with their NLL, ordered by NLL
+#' @noRd
 ppgrid = function(segstats,
                   allelic = FALSE,
                   purity.min = 0.01,
@@ -9070,10 +9114,12 @@ ppgrid = function(segstats,
     if (verbose)
         jmessage('setting up ppgrid matrices .. \n')
 
-    if (is.na(ploidy.min)) ploidy.min = 1.2
-    if (is.na(ploidy.max)) ploidy.max = 6
-    if (is.na(purity.min)) purity.min = 0.01
-    if (is.na(purity.max)) purity.max = 1
+    ## an unspecified bound (NA, or zero length eg from an empty --ploidy) means "use the default",
+    ## so check the length first: is.na(numeric(0)) is logical(0), which is an error in if()
+    if (length(ploidy.min)!=1 || is.na(ploidy.min)) ploidy.min = 1.2
+    if (length(ploidy.max)!=1 || is.na(ploidy.max)) ploidy.max = 6
+    if (length(purity.min)!=1 || is.na(purity.min)) purity.min = 0.01
+    if (length(purity.max)!=1 || is.na(purity.max)) purity.max = 1
 
     ##  purity.guesses = seq(0, 1, purity.step)
     purity.guesses = seq(pmax(0, purity.min), pmin(1.00, purity.max), purity.step)
