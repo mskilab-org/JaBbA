@@ -3737,13 +3737,13 @@ jbaMIP = function(adj, # binary n x n adjacency matrix ($adj output of karyograp
             tmp.ix = Matrix::which(adj.ub != 0, arr.ind=TRUE)
             tmp.adj[tmp.ix] = 0
         }
-        G = graph(as.numeric(t(Matrix::which(tmp.adj != 0, arr.ind=T))), n = length(segstats), directed = T)
+        G = make_graph(as.numeric(t(Matrix::which(tmp.adj != 0, arr.ind=T))), n = length(segstats), directed = T)
         V(G)$name = as.numeric(V(G)) ##  seq_along(V(G)) ## igraph vertex naming is a mystery
 
         if (length(fix)>0)
-            G.unfix = induced.subgraph(G, unfix) + vertices(c(paste('from', fix), paste('to', fix)))
+            G.unfix = induced_subgraph(G, unfix) + vertices(c(paste('from', fix), paste('to', fix)))
         else
-            G.unfix = induced.subgraph(G, unfix)
+            G.unfix = induced_subgraph(G, unfix)
 
         if (length(fix)>0 & length(unfix)>0)
             node.map = structure(c(unfix, fix, fix),
@@ -3791,7 +3791,7 @@ jbaMIP = function(adj, # binary n x n adjacency matrix ($adj output of karyograp
         G.unfix = G.unfix + e.tofix + e.fromfix + e.fixtofix
 
         ## find connected components in these graphs
-        cl = igraph::clusters(G.unfix, 'weak')
+        cl = igraph::components(G.unfix, 'weak')
         cll = split(V(G.unfix)$name, cl$membership) ## keep augmented graph names, use node.map later
 
         ## combine components with their reverse complement components
@@ -4402,7 +4402,7 @@ jbaMIP = function(adj, # binary n x n adjacency matrix ($adj output of karyograp
     rev.ix = match(segstats, gr.flipstrand(segstats))
 
     ## use rev.ix to label all reverse complement pairs
-    rcpairs = igraph::clusters(graph.edgelist(cbind(seq_along(rev.ix), rev.ix)), 'weak')$membership
+    rcpairs = igraph::components(igraph::graph_from_edgelist(cbind(seq_along(rev.ix), rev.ix)), 'weak')$membership
     sid = ifelse(duplicated(rcpairs), -1, 1)*rcpairs
 
     if (any(is.na(rev.ix)))
@@ -4435,7 +4435,7 @@ jbaMIP = function(adj, # binary n x n adjacency matrix ($adj output of karyograp
     if (any(is.na(erev.ix)))
         jerror('Input genome graph malformed, some edges missing their exact reverse complement')
 
-    rcepairs = igraph::clusters(graph.edgelist(cbind(seq_along(erev.ix), erev.ix)), 'weak')$membership
+    rcepairs = igraph::components(igraph::graph_from_edgelist(cbind(seq_along(erev.ix), erev.ix)), 'weak')$membership
     edges.dt[, esid := ifelse(duplicated(rcepairs), -1, 1)*rcepairs]
     return(edges.dt$esid)
 }
@@ -5234,7 +5234,7 @@ JaBbA.digest = function(jab, kag, verbose = T, keep.all = T)
         out$edges$dangle.w = 0.5
     }
 
-    out$G = graph.adjacency(adj.new.ix, weighted = 'edge.ix')
+    out$G = graph_from_adjacency_matrix(adj.new.ix, weighted = 'edge.ix')
 
     out$segstats$edges.in = sapply(seq_along(out$segstats),
                                    function(x) {ix = which(out$adj[,x]!=0); paste(ix, '(', out$adj[ix,x], ')', '->', sep = '', collapse = ',')})
@@ -5996,10 +5996,10 @@ all.paths = function(A, all = F, ALL = F, sources = c(), sinks = c(), source.ver
                         {
                             k = which(K[1:ncol(B), i]!=0)
                             v.all = unique(as.vector(ij[k, , drop = FALSE]))
-                            sG = graph.edgelist(ij[k, , drop = FALSE])
+                            sG = igraph::graph_from_edgelist(ij[k, , drop = FALSE])
                             tmp.v = v.all[c(1,length(v.all))]
-                            p.fwd = get.shortest.paths(sG, tmp.v[1], tmp.v[2])
-                            p.bwd = get.shortest.paths(sG, tmp.v[2], tmp.v[1])
+                            p.fwd = igraph::shortest_paths(sG, tmp.v[1], tmp.v[2])
+                            p.bwd = igraph::shortest_paths(sG, tmp.v[2], tmp.v[1])
                             return(node.ix[unique(unlist(c(p.fwd, p.bwd)))])
                         })
 
@@ -6009,11 +6009,11 @@ all.paths = function(A, all = F, ALL = F, sources = c(), sinks = c(), source.ver
                            k = K[1:ncol(B), i]
                            eix = which(k!=0)
                            v.all = unique(as.vector(ij[eix, , drop = FALSE]))
-                           sG = graph.edgelist(ij[eix, , drop = FALSE])
+                           sG = igraph::graph_from_edgelist(ij[eix, , drop = FALSE])
                            io = B %*% k
                            v.in = which(io<0)[1]
                            v.out = which(io>0)[1]
-                           return(node.ix[unlist(get.shortest.paths(sG, v.in, v.out))])
+                           return(node.ix[unlist(igraph::shortest_paths(sG, v.in, v.out))])
                        })
 
     if (length(out$cycles)>0)
@@ -6067,7 +6067,7 @@ collapse.paths = function(G, verbose = T)
     if (length(singletons)>0)
     {
         tmp = out[singletons, singletons]
-        cl = igraph::clusters(graph(as.numeric(t(Matrix::which(tmp, arr.ind = TRUE))), n = nrow(tmp)), 'weak')$membership
+        cl = igraph::components(make_graph(as.numeric(t(Matrix::which(tmp, arr.ind = TRUE))), n = nrow(tmp)), 'weak')$membership
         dix = unique(cl)
         if (length(dix)>0)
         {
@@ -7939,7 +7939,7 @@ karyograph = function(junctions, ## this is a grl of breakpoint pairs (eg output
             A = sparseMatrix(1,1, x = 0, dims = rep(length(tile), 2))
             return(
                 list(tile = tile, adj = A,
-                     G = igraph::graph.adjacency(A), ab.adj = A != 0, ab.edges = NULL, junctions = junctions))
+                     G = igraph::graph_from_adjacency_matrix(A), ab.adj = A != 0, ab.edges = NULL, junctions = junctions))
         }
 
         junctions = GRangesList()
@@ -8144,7 +8144,7 @@ karyograph = function(junctions, ## this is a grl of breakpoint pairs (eg output
 
     adj[edges] = 1:nrow(edges) ## re number edges across edge set
     rownames(adj) = colnames(adj) = 1:nrow(adj)
-    G = graph.adjacency(adj ,weighted = 'edge.ix') ## edge.ix will allow us to match up edges in the adj matrix with edges in the igraph
+    G = graph_from_adjacency_matrix(adj ,weighted = 'edge.ix') ## edge.ix will allow us to match up edges in the adj matrix with edges in the igraph
     node.ind = abs(as.numeric(V(G)$name))
 
     ## add vertex features including formatting to igraph
@@ -8884,7 +8884,7 @@ reciprocal.cycles = function(juncs, paths = FALSE, thresh = 1e3, mc.cores = 1, v
     adj2[junneg, junneg] = adj[bp1, bp2]
 
     ## strongly connected components consists of (possibly nested) cycles
-    cl = split(seq_along(bp), igraph::clusters(graph.adjacency(adj2), 'strong')$membership)
+    cl = split(seq_along(bp), igraph::components(graph_from_adjacency_matrix(adj2), 'strong')$membership)
 
     ## choose only clusters with length > 1
     cl = cl[S4Vectors::elementNROWS(cl)>1]
@@ -8904,7 +8904,7 @@ reciprocal.cycles = function(juncs, paths = FALSE, thresh = 1e3, mc.cores = 1, v
         sinks = which(rowSums(adj3)==0)
         sources = which(colSums(adj3)==0)
 
-        cl2 = split(seq_along(bp), igraph::clusters(graph.adjacency(adj3), 'weak')$membership)
+        cl2 = split(seq_along(bp), igraph::components(graph_from_adjacency_matrix(adj3), 'weak')$membership)
         cl2 = cl2[S4Vectors::elementNROWS(cl2)>1]
 
         if (any(ix <- S4Vectors::elementNROWS(cl2)>2))

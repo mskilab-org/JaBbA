@@ -8,7 +8,7 @@
 #' @importFrom gGnome gG balance
 #' @importFrom GenomicRanges GRanges GRangesList values split match setdiff
 #' @importFrom gTrack gTrack
-#' @importFrom igraph graph induced.subgraph V E graph.adjacency clusters
+#' @importFrom igraph make_graph induced_subgraph V E graph_from_adjacency_matrix components
 #' @importFrom optparse make_option OptionParser parse_args print_help
 #' @importFrom data.table data.table as.data.table setnames setkeyv fread setkey between
 #' @importFrom Matrix which rowSums colSums Matrix sparseMatrix t diag
