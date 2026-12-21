@@ -30,6 +30,29 @@ seqlevels_to_ucsc = function(gr) {
     return(gUtils::change_seqlevels_style(gr, "UCSC"))
 }
 
+#' @name check_epgap
+#' @rdname internal
+#' @title check_epgap
+#' @description
+#' Report a non-convergence message when the solver's final relative MIP gap
+#' (the maximum epgap across the graph nodes) exceeds the requested epgap.
+#'
+#' Per-node epgap values can differ in the last decimal places, so take the
+#' maximum rather than unique() to get a single scalar for the comparison.
+#'
+#' @param jab JaBbA object with \code{$nodes$gr$epgap}
+#' @param epgap numeric scalar optimality gap tolerated by the solver
+#' @return invisible numeric scalar: the maximum epgap across the nodes
+#' @noRd
+check_epgap = function(jab, epgap)
+{
+    sol_epgap = max(jab$nodes$gr$epgap, na.rm = TRUE)
+    if (isTRUE(sol_epgap > epgap)) {
+        jmessage(paste("JaBbA did not converge. Try increasing the tilim. Final epgap:", sol_epgap))
+    }
+    invisible(sol_epgap)
+}
+
 
 #' @name JaBbA
 #' @title JaBbA
@@ -635,16 +658,8 @@ JaBbA = function(## Two required inputs
     	QCStats(inputDT=data.table(pair=name,inputdir=outdir),outdir=outdir)
     }
     setwd(cdir)
-    # exit with error if epgap did not converge
-    # Something weird happens with numeric precision
-    # epgap field should all be the same number but unique() does not 
-    # guarantee that a single value will be returned.
-    # Switch to max() for robustness.
-    # sol_epgap = jab$nodes$gr$epgap %>% unique 
-    sol_epgap = max(jab$nodes$gr$epgap, na.rm = TRUE)
-    if (sol_epgap > opt$epgap) {
-        jmessage(paste("JaBbA did not converge. Try increasing the tilim. Final epgap:", sol_epgap))
-    }
+    ## report if the solver did not converge to the requested epgap
+    check_epgap(jab, epgap)
     return(jab)
 }
 
