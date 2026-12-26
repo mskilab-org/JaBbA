@@ -1352,7 +1352,7 @@ jabba_stub = function(junctions, # path to junction VCF file, dRanger txt file o
     jabd.simple$purity = jab$purity
     jabd.simple$ploidy = jab$ploidy
     junctions = kag$junctions
-    values(junctions)$cn = jab$adj[rbind(kag$ab.edges[, 1:2, 1])]
+    values(junctions)$cn = ab.edge.cn(jab$adj, kag$ab.edges)
     jabd.simple$junctions = jabd$junctions = jab$junctions = junctions
 
     jab$ab.edges = kag$ab.edges
@@ -1532,7 +1532,7 @@ jabba_stub = function(junctions, # path to junction VCF file, dRanger txt file o
         write.tab(seg.adj, seg.adj.file)
     }
 
-    values(kag$junctions)$cn.jabba = jab$adj[rbind(jab$ab.edges[, 1:2, 1])]
+    values(kag$junctions)$cn.jabba = ab.edge.cn(jab$adj, jab$ab.edges)
 
     if (length(kag$junctions)>0)
     {
@@ -5028,6 +5028,40 @@ jbaMIP = function(adj, # binary n x n adjacency matrix ($adj output of karyograp
     }
 
     return(varmeta)
+}
+
+
+#########################################
+#' @name ab.edge.cn
+#' @title ab.edge.cn
+#' @rdname internal
+#' ab.edge.cn
+#'
+#' @details
+#' copy number of each aberrant edge (one row of the ab.edges array) in the
+#' graph adjacency matrix adj. Rows whose endpoints are NA (junctions whose
+#' breakpoint did not map to a tile node in karyograph) get 0, avoiding an NA
+#' subscript into the sparse adjacency matrix.
+#'
+#' @param adj n x n adjacency matrix
+#' @param ab.edges length(junctions) x 3 x 2 array of aberrant edge endpoints
+#'   and edge indices (from, to, edge.ix) x (+, -)
+#' @param orient 1 (default, '+') or 2 ('-') orientation of the aberrant edges
+#' @return numeric vector of length nrow(ab.edges)
+#########################################
+ab.edge.cn = function(adj, ab.edges, orient = 1)
+{
+    if (is.null(ab.edges))
+        return(numeric(0))
+    cn = rep(0, nrow(ab.edges))
+    if (nrow(ab.edges) == 0)
+        return(cn)
+    ## rbind keeps one-row inputs as a matrix
+    ix = rbind(ab.edges[, 1:2, orient])
+    placed = rowSums(is.na(ix)) == 0
+    if (any(placed))
+        cn[placed] = adj[ix[placed, , drop = FALSE]]
+    cn
 }
 
 
