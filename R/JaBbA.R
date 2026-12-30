@@ -5136,6 +5136,19 @@ JaBbA.digest = function(jab, kag, verbose = T, keep.all = T)
     else
         out$segstats = out$segstats[match(seq_along(collapsed$sets), out$segstats$set.id), c('cn')]
 
+    ## carry germline copy number (ncn) onto the collapsed segments, width-weighted over the
+    ## input segments making up each collapsed set, so downstream converters keep it (issue #62)
+    if ('ncn' %in% names(values(segstats))) {
+        ncn.by.set = sapply(collapsed$sets, function(ix) {
+            x = segstats$ncn[ix]
+            w = as.numeric(width(segstats[ix]))
+            ok = !is.na(x)
+            if (any(ok)) sum(w[ok] * x[ok]) / sum(w[ok]) else NA_real_
+        })
+        stopifnot(length(ncn.by.set) == length(out$segstats))
+        out$segstats$ncn = unname(as.numeric(ncn.by.set))
+    }
+
     ## out$segstats$og.ix = sapply(collapsed$sets, function(x) paste(sort(x), collapse = ','))
 
     tmp.start.ix = sapply(collapsed$sets, function(x) sort(x)[1])
@@ -5425,6 +5438,8 @@ jabba.alleles = function(jab,
     high$cn = jab$segstats$cn.high
     low$cn = jab$segstats$cn.low
     high$parent = low$parent = seq_along(jab$segstats)
+    if ('ncn' %in% names(values(jab$segstats)))
+        high$ncn = low$ncn = jab$segstats$ncn
     high$type = 'high'
     low$type = 'low'
     high$id = seq_along(jab$segstats)
